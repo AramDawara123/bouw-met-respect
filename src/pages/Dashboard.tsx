@@ -245,32 +245,10 @@ const Dashboard = () => {
       console.log('User logged in:', user.email);
       setUser(user);
 
-      // Check if user is admin by checking profiles table
-      const { data: profile, error: profileError } = await supabase
-        .from('profiles')
-        .select('is_admin, role')
-        .eq('id', user.id)
-        .single();
-
-      if (profileError) {
-        console.error('Error fetching profile:', profileError);
-        toast({
-          title: "Toegang geweigerd",
-          description: "Kon gebruikersprofiel niet ophalen",
-          variant: "destructive"
-        });
-        setLoading(false);
-        return;
-      }
-
-      // Only allow admin users
-      if (!profile?.is_admin && profile?.role !== 'admin') {
-        console.log('User is not admin, access denied');
-        toast({
-          title: "Toegang geweigerd",
-          description: "Je hebt geen admin rechten voor dit dashboard",
-          variant: "destructive"
-        });
+      const { data: admin, error: adminError } = await supabase.rpc("verify_admin_access");
+      if (adminError || admin !== true) {
+        setIsAdmin(false);
+        toast({ title: "Toegang geweigerd", description: "Je hebt geen beheerdersrechten voor dit dashboard", variant: "destructive" });
         setLoading(false);
         return;
       }
