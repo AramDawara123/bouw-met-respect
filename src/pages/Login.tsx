@@ -21,7 +21,7 @@ const Login = () => {
     try {
       const parsed = loginSchema.safeParse({ email: email.trim(), password });
       if (!parsed.success) throw new Error("Vul een geldig e-mailadres en je wachtwoord in.");
-      const { error: signInError } = await supabase.auth.signInWithPassword(parsed.data);
+      const { error: signInError } = await supabase.auth.signInWithPassword({ email: parsed.data.email!, password: parsed.data.password! });
       if (signInError) throw new Error("Inloggen mislukt. Controleer je gegevens of probeer het later opnieuw.");
       const { data: { user }, error: userError } = await supabase.auth.getUser();
       if (userError || !user) throw new Error("Je sessie kon niet worden gecontroleerd. Probeer opnieuw in te loggen.");

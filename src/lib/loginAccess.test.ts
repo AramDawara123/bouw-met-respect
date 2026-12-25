@@ -1,3 +1,4 @@
+// @ts-ignore -- bun:test is built into the bun test runner
 import { describe, expect, test } from "bun:test";
 import { getLoginDestination, loginSchema } from "./loginAccess";
 

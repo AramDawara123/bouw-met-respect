@@ -42,7 +42,7 @@ serve(async (req) => {
 
     const sessionConfig: Stripe.Checkout.SessionCreateParams = recurring
       ? {
-          payment_method_types: ["card"],
+          payment_method_types: ["card", "ideal", "sepa_debit"],
           mode: "subscription",
           customer_email: email,
           line_items: [
@@ -89,7 +89,17 @@ serve(async (req) => {
           cancel_url: `${origin}/donatie?canceled=true`,
         };
 
-    const session = await stripe.checkout.sessions.create(sessionConfig);
+    let session: Stripe.Checkout.Session;
+    try {
+      session = await stripe.checkout.sessions.create(sessionConfig);
+    } catch (err) {
+      if (!recurring) throw err;
+      // Een van de methoden staat niet aan in het Stripe-account: laat Stripe
+      // zelf de methoden kiezen die in het dashboard zijn ingeschakeld.
+      console.warn("Recurring methods rejected, falling back to dashboard methods:", (err as Error).message);
+      const { payment_method_types: _omit, ...fallbackConfig } = sessionConfig;
+      session = await stripe.checkout.sessions.create(fallbackConfig);
+    }
 
     const supabaseAdmin = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",

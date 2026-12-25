@@ -86,13 +86,22 @@ serve(async (req) => {
 
     console.log(`[STRIPE WEBHOOK] Event type: ${event.type}`);
 
-    if (event.type !== 'checkout.session.completed') {
+    const isCompleted = event.type === 'checkout.session.completed';
+    const isAsyncPaid = event.type === 'checkout.session.async_payment_succeeded';
+    if (!isCompleted && !isAsyncPaid) {
       return new Response('OK', { headers: corsHeaders, status: 200 });
     }
 
     const session = event.data.object as Stripe.Checkout.Session;
     const metadata = session.metadata || {};
     const sessionId = session.id;
+
+    // Vertraagde betalingen (zoals automatische incasso) melden zich later
+    // nog eens; dat verwerken we alleen voor donaties.
+    const isDonation = metadata.type === 'donation' || metadata.type === 'donation_recurring';
+    if (isAsyncPaid && !isDonation) {
+      return new Response('OK', { headers: corsHeaders, status: 200 });
+    }
 
     console.log(`[STRIPE WEBHOOK] Session ${sessionId}, type: ${metadata.type}`);
 
@@ -102,7 +111,13 @@ serve(async (req) => {
       { auth: { persistSession: false } }
     );
 
-    if (metadata.type === 'donation') {
+    if (isDonation) {
+      // Bij automatische incasso is het geld nog niet binnen op het moment
+      // dat de bezoeker afrekent: dan blijft de donatie in afwachting.
+      if (isCompleted && session.payment_status === 'unpaid') {
+        console.log('Donation payment still processing, left pending');
+        return new Response('OK', { headers: corsHeaders, status: 200 });
+      }
       const { error } = await supabaseService
         .from('donations')
         .update({ payment_status: 'paid' })
